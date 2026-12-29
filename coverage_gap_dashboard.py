@@ -1,6 +1,6 @@
 #!/usr/bin/env python3
 """
-gap_analysis_dashboard.py  --  Systematic gap analysis of the benchmark->harm
+coverage_gap_dashboard.py  --  Systematic gap analysis of the benchmark->harm
 mapping (addresses Yann's work package "Systematic gap analysis", 17-24 Jun 2026).
 
 What it answers (per the work package):
@@ -17,7 +17,7 @@ Method (read-only):
   HTML dashboard. Never writes to the source workbook (hashed before/after).
 
 Usage:
-  python scripts/gap_analysis_dashboard.py
+  python coverage_gap_dashboard.py
 Outputs (under outputs/gap_analysis/):
   harm_coverage_tiers.csv         -- all harms, tier + why_gap
   no_direct_coverage.csv          -- harms with proxies but no direct edge
@@ -28,6 +28,7 @@ Outputs (under outputs/gap_analysis/):
 """
 from __future__ import annotations
 
+import argparse
 import hashlib
 import html
 import re
@@ -38,9 +39,11 @@ import pandas as pd
 OUTDIR = Path("outputs/gap_analysis")
 
 
-def find_workbook() -> Path | None:
-    """First .xlsx in ./data (or ESAI_WORKBOOK env, or repo root)."""
+def find_workbook(explicit: str | None = None) -> Path | None:
+    """--workbook, else ESAI_WORKBOOK env, else first .xlsx in ./data, else in the repo root."""
     import os
+    if explicit:
+        return Path(explicit)
     if os.environ.get("ESAI_WORKBOOK"):
         return Path(os.environ["ESAI_WORKBOOK"])
     for folder in ("data", "."):
@@ -135,11 +138,13 @@ def why_gap(row, uncovered_reason: dict) -> str:
 
 
 def main() -> int:
-    wb = find_workbook()
+    ap = argparse.ArgumentParser()
+    ap.add_argument("--workbook", default=None, help="path to the workbook")
+    wb = find_workbook(ap.parse_args().workbook)
     if wb is None or not wb.exists():
         import sys
         print("ERROR: no workbook found. Put your ESAI .xlsx export in ./data/ "
-              "(or set ESAI_WORKBOOK).", file=sys.stderr)
+              "or pass --workbook PATH.", file=sys.stderr)
         return 2
     before = sha256(wb)
     xl = pd.ExcelFile(wb)
@@ -148,8 +153,8 @@ def main() -> int:
     uncovered = xl.parse("uncovered_risks")
     OUTDIR.mkdir(parents=True, exist_ok=True)
 
-    # best strength per harm
-    best_rank = (edges.assign(r=edges["strength"].map(lambda s: STRENGTH_RANK.get(str(s), 0)))
+    # best strength per harm; an edge with a blank or unknown strength still counts as weak
+    best_rank = (edges.assign(r=edges["strength"].map(lambda s: STRENGTH_RANK.get(str(s), 1)))
                  .groupby("harm_id")["r"].max())
     n_by = lambda val: edges[edges["strength"] == val].groupby("harm_id").size()
     n_direct, n_strong = n_by("direct"), n_by("strong-proxy")
@@ -283,7 +288,7 @@ hard to measure. See <code>weak_proxy_only.csv</code> + the <code>why_gap</code>
 <li><b>No-direct (orange+yellow)</b> &rarr; candidates for the construct-validity work package.
 See <code>no_direct_coverage.csv</code>.</li>
 </ul>
-<p class="note">Regenerate: <code>python scripts/gap_analysis_dashboard.py</code>.
+<p class="note">Regenerate: <code>python coverage_gap_dashboard.py</code>.
 Source workbook is opened read-only and hash-checked; never modified.</p>
 </body></html>"""
     (OUTDIR / "index.html").write_text(doc, encoding="utf-8")
