@@ -1,6 +1,6 @@
 #!/usr/bin/env python3
 """
-audit_esai_workbook.py  --  read-only integrity & coverage audit for the
+workbook_health_check.py  --  read-only integrity & coverage audit for the
 ESAI Harm-Bench-Legal Map workbook.
 
 Purpose
@@ -20,8 +20,8 @@ Checks
 
 Usage
 -----
-  python scripts/audit_esai_workbook.py
-  python scripts/audit_esai_workbook.py --workbook "ESAI Harm-Bench-Legal Map (1).xlsx"
+  python workbook_health_check.py
+  python workbook_health_check.py --workbook "ESAI Harm-Bench-Legal Map (1).xlsx"
 
 Outputs
 -------
@@ -42,7 +42,7 @@ from pathlib import Path
 import pandas as pd
 
 ID_RE = re.compile(r"^B\d+\.\d+\.\d+$")
-REQUIRED_EDGE_FIELDS = ["strength", "basis", "confidence", "notes"]
+REQUIRED_EDGE_FIELDS = ["benchmark_id", "harm_id", "strength", "basis", "confidence", "notes"]
 
 
 def find_workbook(explicit: str | None = None) -> Path | None:
@@ -91,12 +91,19 @@ def check_id_integrity(sheets: dict[str, pd.DataFrame]) -> pd.DataFrame:
                          detail=f"{len(grp)} benchmarks share this id: {titles}",
                          severity="high"))
 
+    for col in ["benchmark_id", "harm_id"]:
+        blank = edges[col].isna().sum()
+        if blank:
+            rows.append(dict(issue_type=f"missing_{col}", entity="",
+                             detail=f"{blank} edges have no {col}",
+                             severity="high"))
+
     # Dangling edge references
-    for bid in sorted(set(edges["benchmark_id"]) - valid_bench):
+    for bid in sorted(set(edges["benchmark_id"].dropna()) - valid_bench):
         rows.append(dict(issue_type="dangling_benchmark_id", entity=bid,
                          detail="edge references benchmark_id absent from benchmarks",
                          severity="high"))
-    for hid in sorted(set(edges["harm_id"]) - valid_harm):
+    for hid in sorted(set(edges["harm_id"].dropna()) - valid_harm):
         rows.append(dict(issue_type="dangling_harm_id", entity=hid,
                          detail="edge references harm_id absent from harms",
                          severity="high"))
@@ -216,7 +223,7 @@ def main() -> int:
     print("-" * 64)
     print("missing required edge fields:")
     for _, r in fields.iterrows():
-        print(f"   {r['field']:<11}: {r['missing']}/{r['total']}")
+        print(f"   {r['field']:<12}: {r['missing']}/{r['total']}")
     print("-" * 64)
     print(f"enum issues         : {len(enum_issues)}")
     for _, r in enum_issues.iterrows():
