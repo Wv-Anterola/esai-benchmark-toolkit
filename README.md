@@ -25,9 +25,9 @@ only weak proxies. It writes the per-harm tables plus an HTML summary at
 
 Both write to `./outputs/`. That folder and the .xlsx are gitignored.
 
-## OpenReview benchmark extraction moved
+## Related repositories
 
-The OpenReview collection pipeline that used to live here now sits under its work-package
-folder: `../work-packages/systematic-benchmark-collection/` (collection + paper QC). See that
-folder's README. The benchmark-to-risk "Mapping validation" work package is in
-`../work-packages/mapping-validation/`.
+- [esai-systematic-benchmark-collection](https://github.com/Wv-Anterola/esai-systematic-benchmark-collection)
+  collects benchmark papers and screens them. It used to live here.
+- [esai-mapping-validation](https://github.com/Wv-Anterola/esai-mapping-validation) checks the
+  links between benchmarks and harms.
